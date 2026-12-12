@@ -1468,7 +1468,7 @@ const NM_REQ=[
  {id:'703',t:'23:04:35',q:'단지야, 베란다로 담배 냄새 들어와'}
 ];
 const AGN={care:'돌봄 Agent',noise:'소음 Agent',smoke:'흡연 Agent'};
-const AGC={care:'CareAgent',noise:'MediationAgent',smoke:'MediationAgent'};
+const AGC={care:'EmotionAnalyzer',noise:'NoiseMediation',smoke:'SmokeMediation'};
 const AGP={care:'hfc',noise:'apt',smoke:'apt'};
 const NM_KEY={noise:['쿵쿵','시끄','소음','뛰'],smoke:['담배','연기']};
 const NM_SAY={noise:'쿵쿵 소리는',smoke:'담배 냄새는'};
@@ -1503,9 +1503,9 @@ function nmAnalyze(){
    s.req.push({rid,hh:r.id,kind:k,at:r.t,emo:e,target:null});
    nmAddTask(rid,k,r.id,'요청');
   }
-  log(4,'SupervisorAgent.analyzeRequest()',`${r.id}호: ${kinds.map(k=>AGN[k].replace(' Agent','')).join(', ')}`,'real');
+  log(4,'SupervisorAgent.splitRequest()',`${r.id}호: ${kinds.map(k=>AGN[k].replace(' Agent','')).join(', ')}`,'real');
  }
- log(4,'SupervisorAgent.createTask()',`AgentTask ${s.task.length}건 만들고 assign()`,'real');tech('Emotion AI');
+ log(4,'SupervisorAgent.assignAgent()',`AgentTask ${s.task.length}건 만들고 assign()`,'real');tech('Emotion AI');
  s.step=2;render();
 }
 function nmMatch(){
@@ -1521,8 +1521,8 @@ function nmMatch(){
    r.target=hit.reduce((a,b)=>NM_PM[b].t<NM_PM[a].t?b:a,hit[0]);
   }
  }
- if(ev.noise.size){const l=[...ev.noise].sort((a,b)=>b[1]-a[1]);s.note.noise=`${l.map(([u,d],i)=>`${u}호 ${d}${i?'':'dB'}`).join(' · ')} → ${l[0][0]}호`;log(4,'MediationAgent.identifyHousehold()',`소음: ${s.note.noise} (측정값 예시)`,'real')}
- if(ev.smoke.size){const l=[...ev.smoke].sort((a,b)=>(a[1]?a[1].t:'99')<(b[1]?b[1].t:'99')?-1:1);s.note.smoke=`${l.map(([u,e])=>e?`${u}호 +${e.rise}`:`${u}호 없음`).join(' · ')} → ${l[0][0]}호`;log(4,'MediationAgent.identifyHousehold()',`흡연: PM2.5 ${s.note.smoke} (측정값 예시)`,'real')}
+ if(ev.noise.size){const l=[...ev.noise].sort((a,b)=>b[1]-a[1]);s.note.noise=`${l.map(([u,d],i)=>`${u}호 ${d}${i?'':'dB'}`).join(' · ')} → ${l[0][0]}호`;log(4,'NoiseMediation.findSourceUnit()',`소음: ${s.note.noise} (측정값 예시)`,'real')}
+ if(ev.smoke.size){const l=[...ev.smoke].sort((a,b)=>(a[1]?a[1].t:'99')<(b[1]?b[1].t:'99')?-1:1);s.note.smoke=`${l.map(([u,e])=>e?`${u}호 +${e.rise}`:`${u}호 없음`).join(' · ')} → ${l[0][0]}호`;log(4,'SmokeMediation.findSourceUnit()',`흡연: PM2.5 ${s.note.smoke} (측정값 예시)`,'real')}
  const cases=[];
  for(const r of s.req){
   let c=cases.find(x=>x.kind===r.kind&&x.target===r.target);
@@ -1534,8 +1534,8 @@ function nmMatch(){
  cases.sort((a,b)=>rank(a)-rank(b)||b.hh.length-a.hh.length||a.at.localeCompare(b.at));
  cases.forEach(c=>{if(c.kind!=='care')nmAddTask(c.rids[0],c.kind,c.target,'전달')});
  s.cases=cases;
- cases.filter(c=>c.jc).forEach(c=>log(4,'SupervisorAgent',`같은 대상 묶기: ${c.target}호 ${AGN[c.kind].replace(' Agent','')} ${c.rids.join('·')} → JointCase ${c.jc}`,'real'));
- log(4,'SupervisorAgent',`처리 순서: ${cases.map((c,i)=>`${i+1} ${AGN[c.kind].replace(' Agent','')}${c.kind==='care'?`(감정 ${c.emo}점)`:` ${c.target}호(${c.hh.length}세대)`}`).join(' → ')}`,'real');
+ cases.filter(c=>c.jc).forEach(c=>log(4,'SupervisorAgent.mergeRequests()',`같은 대상 묶기: ${c.target}호 ${AGN[c.kind].replace(' Agent','')} ${c.rids.join('·')} → JointCase ${c.jc}`,'real'));
+ log(4,'SupervisorAgent.prioritize()',`처리 순서: ${cases.map((c,i)=>`${i+1} ${AGN[c.kind].replace(' Agent','')}${c.kind==='care'?`(감정 ${c.emo}점)`:` ${c.target}호(${c.hh.length}세대)`}`).join(' → ')}`,'real');
  tech('Digital Twin');
  s.step=3;render();
 }
@@ -1545,13 +1545,13 @@ async function nmRun(){
   const ts=s.task.filter(t=>t.agent===c.kind&&c.rids.includes(t.rid));
   ts.forEach(t=>t.st='처리 중');c.st='처리 중';render();await sleep(850);
   if(c.kind==='care'){
-   s.chat[c.target].push({who:'bot',t:'많이 힘드셨죠. 소리랑 냄새는 제가 이웃에 전할게요.',sub:'CareAgent.provideEmotionCare()'});
-   log(4,'CareAgent.provideEmotionCare()',`${c.target}호 감정 ${c.emo}점, 이웃 전달보다 먼저 진정 대화`,'real');
+   s.chat[c.target].push({who:'bot',t:'많이 힘드셨죠. 소리랑 냄새는 제가 이웃에 전할게요.',sub:'EmotionAnalyzer.comfort()'});
+   log(4,'EmotionAnalyzer.comfort()',`${c.target}호 감정 ${c.emo}점, 이웃 전달보다 먼저 진정 대화`,'real');
   }else{
    const tg=S.H[c.target],n=c.hh.length;
    const t=c.kind==='noise'?`${tg.kids?'아이들 키우시느라 쉽지 않으시죠. ':''}늦은 시간에 아래층${n>1?` ${n}세대`:''}에서 발소리가 크게 들린다고 해요. 조금만 신경 써 주실 수 있을까요?`:`세대 안에서 피운 담배 연기가 위층${n>1?` ${n}세대`:''}로 들어가고 있어요. 이웃이 피해를 보지 않도록 협조 부탁드려요.`;
    s.wall[c.target].push({t,sub:n>1?`${c.jc} · 신고 ${c.rids.length}건을 묶어 한 번만 보냄`:'이웃 세대에서 온 메시지'});
-   log(4,'MediationAgent.softenMessage()',`${c.target}호에 ${c.jc?c.jc+' 묶음으로 ':''}1번 전달, 보낸 세대는 숨김`,'real');
+   log(4,`${AGC[c.kind]}.refineMessage(), deliver()`,`${c.target}호에 ${c.jc?c.jc+' 묶음으로 ':''}1번 전달, 보낸 세대는 숨김`,'real');
    log(5,'NotificationService.send()',`${c.target}호 ${tg.notify.map(k=>DEV[k]).join(', ')}로 전달`,'real');cover(14);
   }
   ts.forEach(t=>t.st='완료');c.st='완료';render();await sleep(450);
@@ -1559,9 +1559,9 @@ async function nmRun(){
  for(const r of NM_REQ){
   const cs=s.cases.filter(c=>c.kind!=='care'&&c.hh.includes(r.id));if(!cs.length)continue;
   const joint=cs.some(c=>c.hh.length>1);
-  s.chat[r.id].push({who:'bot',t:`${cs.map(c=>`${NM_SAY[c.kind]} ${c.target}호`).join(', ')}에 전했어요.${joint?` 같은 신고와 묶어 한 번${cs.length>1?'씩':''}만 보냈어요.`:''}`,sub:'SupervisorAgent.collectResult()'});
+  s.chat[r.id].push({who:'bot',t:`${cs.map(c=>`${NM_SAY[c.kind]} ${c.target}호`).join(', ')}에 전했어요.${joint?` 같은 신고와 묶어 한 번${cs.length>1?'씩':''}만 보냈어요.`:''}`,sub:'SupervisorAgent.collectResults()'});
  }
- log(4,'SupervisorAgent.collectResult()','요청한 세대마다 결과를 1번씩 알림','real');
+ log(4,'SupervisorAgent.collectResults()','요청한 세대마다 결과를 1번씩 알림','real');
  cover(27);s.step=4;s.busy=false;render();
 }
 function dNM(){
@@ -1569,7 +1569,7 @@ function dNM(){
  const busyR=id=>s.task.some(t=>t.robot===id&&t.st==='처리 중');
  const mrob=id=>`<div class="mrob"><div class="rbody"><div class="rscreen${busyR(id)?' alert':''}"><i></i><i></i></div></div><div><b>${id}호 로봇</b>${s.chat[id].length?dBub(s.chat[id],2):'<p class="mid" style="color:#7A8682">대기 중</p>'}</div></div>`;
  const col1=`<div class="pcol"><div class="nmcol">${NM_REQ.map(r=>mrob(r.id)).join('')}</div><p class="plab">요청한 세대 로봇</p></div>`;
- const ST=[['analyzeRequest()',2],['createTask()',2],['같은 대상 묶기 · 순서',3],['collectResult()',4]];
+ const ST=[['splitRequest()',2],['assignAgent()',2],['mergeRequests()',3],['prioritize()',3],['collectResults()',4]];
  let q;
  if(s.step===0)q='<p class="pnote">요청 대기열이 비어 있어요</p>';
  else if(s.step===1)q=NM_REQ.map(r=>`<div class="arow nmr"><span>${r.id}호 로봇<small>${r.t}</small></span><b>접수</b></div>`).join('');
